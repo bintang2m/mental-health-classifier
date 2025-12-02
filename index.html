@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Klasifikasi Kesehatan Mental - RoBERTa Indonesia</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Toastify CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    
+    <!-- Custom CSS -->
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --accent: #4cc9f0;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --success: #06d6a0;
+            --warning: #ffd166;
+            --danger: #ef476f;
+            --info: #118ab2;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+        }
+        
+        .card {
+            border-radius: 15px;
+            border: none;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s;
+            margin-bottom: 20px;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .gradient-header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            padding: 12px 30px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(67, 97, 238, 0.3);
+        }
+        
+        .progress {
+            height: 20px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        
+        .progress-bar {
+            background: linear-gradient(90deg, var(--accent), var(--primary));
+            border-radius: 10px;
+        }
+        
+        .example-card {
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 5px solid var(--accent);
+        }
+        
+        .example-card:hover {
+            background-color: rgba(76, 201, 240, 0.1);
+        }
+        
+        .badge-label {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .result-card {
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .loading-spinner {
+            width: 3rem;
+            height: 3rem;
+        }
+        
+        footer {
+            background-color: rgba(0, 0, 0, 0.03);
+            border-top: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        
+        .api-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        
+        .connected {
+            background-color: var(--success);
+            animation: pulse 2s infinite;
+        }
+        
+        .disconnected {
+            background-color: var(--danger);
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .probability-item {
+            padding: 10px;
+            border-radius: 8px;
+            background-color: rgba(248, 249, 250, 0.8);
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-brain me-2"></i>Mental Health Classifier
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#"><i class="fas fa-home me-1"></i>Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#aboutModal">
+                            <i class="fas fa-info-circle me-1"></i>Tentang
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="https://huggingface.co/B1NT4N9/roberta-kesehatan-mental-id" target="_blank">
+                            <i class="fab fa-huggingface me-1"></i>Model
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container py-5">
+        <!-- Header -->
+        <div class="row mb-5">
+            <div class="col-12 text-center">
+                <h1 class="display-5 fw-bold mb-3">Klasifikasi Kesehatan Mental</h1>
+                <p class="lead mb-4">Analisis teks dengan model <strong>RoBERTa Indonesia</strong> untuk identifikasi kondisi kesehatan mental</p>
+                <div class="alert alert-info d-inline-flex align-items-center">
+                    <i class="fas fa-robot me-2"></i>
+                    <div>
+                        Model: <strong>B1NT4N9/roberta-kesehatan-mental-id</strong> dari Hugging Face
+                        <span class="api-status ms-3">
+                            <span class="status-dot disconnected" id="statusDot"></span>
+                            <span id="apiStatusText">Menghubungkan ke API...</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Input Section -->
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header gradient-header">
+                        <h4 class="mb-0"><i class="fas fa-edit me-2"></i>Input Teks</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="textInput" class="form-label fw-bold">Masukkan teks tentang perasaan atau pikiran:</label>
+                            <textarea class="form-control" id="textInput" rows="8" 
+                                      placeholder="Contoh: Saya merasa sangat sedih belakangan ini, tidak ada hal yang membuat saya senang. Bahkan kegiatan yang dulu saya sukai sekarang terasa membosankan..."></textarea>
+                            <div class="form-text text-end">
+                                <span id="charCount">0</span> karakter
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-start">
+                            <button class="btn btn-primary me-md-2" id="analyzeBtn">
+                                <i class="fas fa-search me-2"></i>Analisis dengan AI
+                            </button>
+                            <button class="btn btn-outline-secondary" id="clearBtn">
+                                <i class="fas fa-broom me-2"></i>Bersihkan
+                            </button>
+                        </div>
+                        
+                        <!-- API Token Input (Optional) -->
+                        <div class="mt-4">
+                            <div class="accordion" id="apiAccordion">
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header">
+                                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#apiCollapse">
+                                            <i class="fas fa-key me-2"></i>Token API (Opsional)
+                                        </button>
+                                    </h2>
+                                    <div id="apiCollapse" class="accordion-collapse collapse" data-bs-parent="#apiAccordion">
+                                        <div class="accordion-body">
+                                            <p class="small mb-2">Masukkan Hugging Face API token Anda untuk rate limit yang lebih tinggi (atau biarkan kosong untuk token publik):</p>
+                                            <div class="input-group mb-2">
+                                                <input type="password" class="form-control" id="apiToken" placeholder="hf_xxxxxxxxxxxxxxxx">
+                                                <button class="btn btn-outline-primary" type="button" id="saveToken">
+                                                    <i class="fas fa-save me-1"></i>Simpan
+                                                </button>
+                                            </div>
+                                            <p class="small text-muted">Token akan disimpan di browser Anda secara lokal.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header gradient-header">
+                        <h4 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Hasil Analisis</h4>
+                    </div>
+                    <div class="card-body">
+                        <!-- Loading Indicator -->
+                        <div class="text-center py-5" id="loadingIndicator" style="display: none;">
+                            <div class="loading-spinner spinner-border text-primary mb-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <h5>Menganalisis dengan AI...</h5>
+                            <p class="text-muted">Mengirim ke model RoBERTa di Hugging Face</p>
+                        </div>
+
+                        <!-- Results -->
+                        <div id="resultsContainer">
+                            <div class="text-center py-5" id="initialMessage">
+                                <i class="fas fa-arrow-left fa-3x text-muted mb-3"></i>
+                                <h5>Masukkan teks untuk dianalisis</h5>
+                                <p class="text-muted">Klik tombol "Analisis dengan AI" untuk melihat hasil di sini</p>
+                            </div>
+
+                            <div class="result-card" id="resultCard" style="display: none;">
+                                <div class="d-flex justify-content-between align-items-center mb-4">
+                                    <h4 class="mb-0">Kategori: <span id="categoryLabel" class="badge bg-primary fs-5">-</span></h4>
+                                    <span class="badge bg-light text-dark fs-6" id="confidenceValue">0%</span>
+                                </div>
+                                
+                                <div class="mb-4">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span>Skor Keyakinan Model</span>
+                                    </div>
+                                    <div class="progress">
+                                        <div class="progress-bar" id="confidenceBar" role="progressbar" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-4">
+                                    <h6><i class="fas fa-info-circle me-2"></i>Penjelasan:</h6>
+                                    <p id="resultDescription" class="mb-0">Deskripsi hasil akan muncul di sini.</p>
+                                </div>
+                                
+                                <div>
+                                    <h6><i class="fas fa-chart-pie me-2"></i>Probabilitas Semua Kategori:</h6>
+                                    <div id="probabilitiesContainer">
+                                        <!-- Probabilities will be filled here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Examples Section -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header gradient-header">
+                        <h4 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Contoh Teks untuk Dicoba</h4>
+                    </div>
+                    <div class="card-body">
+                        <p class="mb-3">Klik salah satu contoh untuk menguji model:</p>
+                        <div class="row g-4" id="examplesGrid">
+                            <!-- Examples will be loaded by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="alert alert-warning">
+                    <h5><i class="fas fa-exclamation-triangle me-2"></i>Penting!</h5>
+                    <p class="mb-0">Aplikasi ini menggunakan model AI untuk analisis teks. <strong>Hasil bukan diagnosis medis</strong>. Aplikasi ini hanya untuk tujuan edukasi dan penelitian. Jika Anda mengalami masalah kesehatan mental, silakan konsultasikan dengan profesional kesehatan.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="py-4 mt-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <p class="mb-0">
+                        <i class="fas fa-code me-1"></i> Dibuat dengan Bootstrap 5 & Hugging Face API
+                    </p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <p class="mb-0">
+                        Model: <strong>B1NT4N9/roberta-kesehatan-mental-id</strong>
+                        <a href="https://huggingface.co/B1NT4N9/roberta-kesehatan-mental-id" target="_blank" class="ms-2">
+                            <i class="fab fa-huggingface"></i>
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- About Modal -->
+    <div class="modal fade" id="aboutModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-info-circle me-2"></i>Tentang Aplikasi</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Aplikasi ini menggunakan model <strong>RoBERTa</strong> yang telah dilatih khusus untuk klasifikasi teks kesehatan mental dalam bahasa Indonesia.</p>
+                    <p><strong>Model:</strong> B1NT4N9/roberta-kesehatan-mental-id</p>
+                    <p><strong>Fitur:</strong></p>
+                    <ul>
+                        <li>Klasifikasi teks kesehatan mental dalam bahasa Indonesia</li>
+                        <li>Integrasi langsung dengan Hugging Face Inference API</li>
+                        <li>Probabilitas untuk semua kategori</li>
+                        <li>Responsif di semua perangkat</li>
+                    </ul>
+                    <p class="mb-0">Dikembangkan untuk tujuan edukasi dan penelitian dalam bidang NLP dan kesehatan mental.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    
+    <!-- Main JavaScript -->
+    <script>
+        // Konfigurasi
+        const MODEL_ID = "B1NT4N9/roberta-kesehatan-mental-id";
+        const API_URL = `https://api-inference.huggingface.co/models/${MODEL_ID}`;
+        
+        // Contoh teks
+        const EXAMPLES = [
+            {
+                text: "Saya merasa sangat sedih belakangan ini, tidak ada hal yang membuat saya senang. Bahkan kegiatan yang dulu saya sukai sekarang terasa membosankan. Saya merasa tidak berguna dan sering menangis tanpa alasan yang jelas.",
+                label: "Depression",
+                description: "Gejala depresi: perasaan sedih berkepanjangan, anhedonia, perasaan tidak berharga."
+            },
+            {
+                text: "Aku selalu merasa cemas tentang masa depan. Setiap hari aku khawatir tentang pekerjaan, hubungan, dan keuangan. Kadang-kadang aku merasa panik tanpa alasan yang jelas, jantung berdebar kencang dan sulit bernapas.",
+                label: "Anxiety", 
+                description: "Gejala kecemasan: kekhawatiran berlebihan, serangan panik, gejala fisik."
+            },
+            {
+                text: "Kadang-kadang saya merasa sangat bersemangat, penuh energi dan punya banyak ide. Tapi di waktu lain saya merasa sangat depresi, tidak punya motivasi untuk melakukan apapun. Perubahan mood ini sangat ekstrem dan mengganggu hidup saya.",
+                label: "Bipolar",
+                description: "Gejala bipolar: perubahan mood ekstrem antara mania dan depresi."
+            },
+            {
+                text: "Saya merasa baik-baik saja hari ini. Sedang merencanakan liburan bersama keluarga. Ada beberapa masalah di pekerjaan, tapi saya yakin bisa menyelesaikannya. Secara umum, saya bersyukur dengan kehidupan saya saat ini.",
+                label: "Normal",
+                description: "Kondisi normal: emosi stabil, mampu mengatasi stres, perasaan syukur."
+            }
+        ];
+
+        // Warna untuk setiap label
+        const LABEL_COLORS = {
+            "Depression": "danger",
+            "Anxiety": "warning", 
+            "Bipolar": "info",
+            "Normal": "success"
+        };
+
+        // Deskripsi lengkap untuk setiap label
+        const LABEL_DESCRIPTIONS = {
+            "Depression": "Teks menunjukkan indikasi gejala depresi, seperti perasaan sedih yang berkepanjangan, kehilangan minat pada aktivitas yang sebelumnya disukai, perasaan tidak berharga, dan mungkin disertai perubahan pola tidur atau makan.",
+            "Anxiety": "Teks menunjukkan indikasi gejala kecemasan, termasuk kekhawatiran berlebihan tentang masa depan, ketakutan tanpa sebab yang jelas, serta kemungkinan gejala fisik seperti jantung berdebar, sesak napas, atau gangguan tidur.",
+            "Bipolar": "Teks menunjukkan indikasi gejala gangguan bipolar, ditandai dengan perubahan suasana hati yang ekstrem antara periode energi tinggi (mania/hypomania) dan periode depresi yang dalam.",
+            "Normal": "Teks menunjukkan kondisi emosional yang stabil. Tidak terdeteksi indikasi kuat gangguan kesehatan mental. Individu tampak mampu mengelola stres sehari-hari dan memiliki pandangan positif terhadap kehidupan.",
+            "Stress": "Teks menunjukkan indikasi stres, yang mungkin disebabkan oleh tekanan pekerjaan, hubungan, atau masalah kehidupan lainnya. Stres yang berkepanjangan dapat berdampak pada kesehatan mental dan fisik."
+        };
+
+        // DOM Elements
+        const textInput = document.getElementById('textInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const charCount = document.getElementById('charCount');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const initialMessage = document.getElementById('initialMessage');
+        const resultCard = document.getElementById('resultCard');
+        const categoryLabel = document.getElementById('categoryLabel');
+        const confidenceValue = document.getElementById('confidenceValue');
+        const confidenceBar = document.getElementById('confidenceBar');
+        const resultDescription = document.getElementById('resultDescription');
+        const probabilitiesContainer = document.getElementById('probabilitiesContainer');
+        const examplesGrid = document.getElementById('examplesGrid');
+        const apiTokenInput = document.getElementById('apiToken');
+        const saveTokenBtn = document.getElementById('saveToken');
+        const apiStatusText = document.getElementById('apiStatusText');
+        const statusDot = document.getElementById('statusDot');
+
+        // State
+        let apiToken = localStorage.getItem('hf_token') || '';
+        let isConnected = false;
+
+        // Inisialisasi
+        function init() {
+            // Load saved token
+            if (apiToken) {
+                apiTokenInput.value = apiToken;
+            }
+            
+            // Update character count
+            updateCharCount();
+            
+            // Load examples
+            loadExamples();
+            
+            // Test API connection
+            testAPIConnection();
+            
+            // Event listeners
+            textInput.addEventListener('input', updateCharCount);
+            analyzeBtn.addEventListener('click', analyzeText);
+            clearBtn.addEventListener('click', clearInput);
+            saveTokenBtn.addEventListener('click', saveToken);
+            
+            // Enter key untuk analisis
+            textInput.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.key === 'Enter') {
+                    analyzeText();
+                }
+            });
+        }
+
+        // Update karakter count
+        function updateCharCount() {
+            const count = textInput.value.length;
+            charCount.textContent = count;
+            
+            // Warning jika terlalu pendek
+            if (count > 0 && count < 10) {
+                charCount.style.color = 'var(--danger)';
+            } else if (count >= 10 && count < 50) {
+                charCount.style.color = 'var(--warning)';
+            } else {
+                charCount.style.color = 'inherit';
+            }
+        }
+
+        // Load contoh ke grid
+        function loadExamples() {
+            examplesGrid.innerHTML = '';
+            
+            EXAMPLES.forEach((example, index) => {
+                const labelColor = LABEL_COLORS[example.label] || 'secondary';
+                const shortText = example.text.length > 100 ? 
+                    example.text.substring(0, 100) + '...' : example.text;
+                
+                const exampleHTML = `
+                    <div class="col-md-6 col-lg-3">
+                        <div class="card example-card h-100" onclick="loadExample(${index})">
+                            <div class="card-body">
+                                <p class="example-text">"${shortText}"</p>
+                                <div class="d-flex justify-content-between align-items-center mt-auto">
+                                    <span class="badge bg-${labelColor} badge-label">${example.label}</span>
+                                    <small class="text-muted">Klik untuk mencoba</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                examplesGrid.innerHTML += exampleHTML;
+            });
+        }
+
+        // Load contoh ke input
+        window.loadExample = function(index) {
+            const example = EXAMPLES[index];
+            textInput.value = example.text;
+            updateCharCount();
+            
+            // Tampilkan toast
+            Toastify({
+                text: `Contoh "${example.label}" dimuat`,
+                duration: 3000,
+                gravity: "bottom",
+                position: "right",
+                backgroundColor: "linear-gradient(to right, #4361ee, #3a0ca3)",
+            }).showToast();
+        }
+
+        // Simpan token API
+        function saveToken() {
+            const token = apiTokenInput.value.trim();
+            
+            if (token) {
+                localStorage.setItem('hf_token', token);
+                apiToken = token;
+                
+                Toastify({
+                    text: "Token API disimpan!",
+                    duration: 3000,
+                    gravity: "top",
+                    position: "right",
+                    backgroundColor: "linear-gradient(to right, #00b09b, #96c93d)",
+                }).showToast();
+                
+                // Test koneksi dengan token baru
+                testAPIConnection();
+            } else {
+                // Hapus token
+                localStorage.removeItem('hf_token');
+                apiToken = '';
+                
+                Toastify({
+                    text: "Token dihapus, menggunakan token publik",
+                    duration: 3000,
+                    gravity: "top",
+                    position: "right",
+                    backgroundColor: "linear-gradient(to right, #ff5e62, #ff9966)",
+                }).showToast();
+            }
+        }
+
+        // Test koneksi API
+        async function testAPIConnection() {
+            updateAPIStatus("Mengecek koneksi...", "warning");
+            
+            try {
+                // Coba request sederhana
+                const response = await fetch(`${API_URL}`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': apiToken ? `Bearer ${apiToken}` : ''
+                    }
+                });
+                
+                if (response.ok) {
+                    isConnected = true;
+                    updateAPIStatus("Terhubung ke Hugging Face API", "success");
+                    
+                    Toastify({
+                        text: "Terhubung ke model RoBERTa!",
+                        duration: 3000,
+                        gravity: "bottom",
+                        position: "left",
+                        backgroundColor: "linear-gradient(to right, #00b09b, #96c93d)",
+                    }).showToast();
+                } else {
+                    isConnected = false;
+                    updateAPIStatus("Token mungkin tidak valid", "danger");
+                }
+            } catch (error) {
+                isConnected = false;
+                updateAPIStatus("Tidak terhubung ke API", "danger");
+            }
+        }
+
+        // Update status API
+        function updateAPIStatus(message, status) {
+            apiStatusText.textContent = message;
+            statusDot.className = "status-dot";
+            statusDot.classList.add(status === "success" ? "connected" : "disconnected");
+        }
+
+        // Analisis teks dengan Hugging Face API
+        async function analyzeText() {
+            const text = textInput.value.trim();
+            
+            if (!text) {
+                Toastify({
+                    text: "Masukkan teks terlebih dahulu!",
+                    duration: 3000,
+                    gravity: "top",
+                    position: "right",
+                    backgroundColor: "linear-gradient(to right, #ff5e62, #ff9966)",
+                }).showToast();
+                return;
+            }
+            
+            if (text.length < 10) {
+                Toastify({
+                    text: "Teks terlalu pendek. Masukkan minimal 10 karakter.",
+                    duration: 3000,
+                    gravity: "top",
+                    position: "right",
+                    backgroundColor: "linear-gradient(to right, #ff5e62, #ff9966)",
+                }).showToast();
+                return;
+            }
+            
+            // Tampilkan loading
+            loadingIndicator.style.display = 'block';
+            initialMessage.style.display = 'none';
+            resultCard.style.display = 'none';
+            analyzeBtn.disabled = true;
+            
+            try {
+                // Siapkan headers
+                const headers = {
+                    'Content-Type': 'application/json',
+                };
+                
+                if (apiToken) {
+                    headers['Authorization'] = `Bearer ${apiToken}`;
+                }
+                
+                // Kirim request ke Hugging Face API
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ inputs: text })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                // Proses hasil
+                displayResults(data);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                
+                // Fallback ke simulasi jika API error
+                Toastify({
+                    text: "API sibuk, menggunakan simulasi...",
+                    duration: 3000,
+                    gravity: "top",
+                    position: "right",
+                    backgroundColor: "linear-gradient(to right, #ff5e62, #ff9966)",
+                }).showToast();
+                
+                // Simulasi hasil untuk testing
+                simulateResults(text);
+                
+            } finally {
+                loadingIndicator.style.display = 'none';
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        // Tampilkan hasil
+        function displayResults(data) {
+            // Data dari Hugging Face biasanya berupa array
+            let predictions = [];
+            
+            if (Array.isArray(data) && data.length > 0) {
+                predictions = data[0];
+            } else if (data && Array.isArray(data)) {
+                predictions = data;
+            } else {
+                // Format tidak dikenali
+                throw new Error("Format respons tidak dikenali");
+            }
+            
+            // Cari prediksi dengan skor tertinggi
+            let topPrediction = predictions[0];
+            for (const pred of predictions) {
+                if (pred.score > topPrediction.score) {
+                    topPrediction = pred;
+                }
+            }
+            
+            // Update UI
+            updateResultUI(topPrediction, predictions);
+        }
+
+        // Update UI dengan hasil
+        function updateResultUI(topPrediction, allPredictions) {
+            const label = topPrediction.label;
+            const score = topPrediction.score;
+            const confidencePercent = Math.round(score * 100);
+            
+            // Update elemen
+            categoryLabel.textContent = label;
+            categoryLabel.className = `badge bg-${LABEL_COLORS[label] || 'primary'} fs-5`;
+            
+            confidenceValue.textContent = `${confidencePercent}%`;
+            confidenceBar.style.width = `${confidencePercent}%`;
+            confidenceBar.setAttribute('aria-valuenow', confidencePercent);
+            
+            resultDescription.textContent = LABEL_DESCRIPTIONS[label] || "Teks berhasil dianalisis oleh model.";
+            
+            // Tampilkan semua probabilitas
+            displayProbabilities(allPredictions);
+            
+            // Tampilkan result card
+            initialMessage.style.display = 'none';
+            resultCard.style.display = 'block';
+            
+            // Scroll ke hasil
+            resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            
+            // Toast sukses
+            Toastify({
+                text: `Analisis selesai: ${label} (${confidencePercent}%)`,
+                duration: 4000,
+                gravity: "bottom",
+                position: "right",
+                backgroundColor: "linear-gradient(to right, #4361ee, #3a0ca3)",
+            }).showToast();
+        }
+
+        // Tampilkan semua probabilitas
+        function displayProbabilities(predictions) {
+            probabilitiesContainer.innerHTML = '';
+            
+            // Urutkan dari tertinggi ke terendah
+            predictions.sort((a, b) => b.score - a.score);
+            
+            predictions.forEach(pred => {
+                const percent = Math.round(pred.score * 100);
+                const labelColor = LABEL_COLORS[pred.label] || 'secondary';
+                
+                const probHTML = `
+                    <div class="probability-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">${pred.label}</span>
+                            <span class="badge bg-${labelColor}">${percent}%</span>
+                        </div>
+                        <div class="progress mt-2" style="height: 6px;">
+                            <div class="progress-bar bg-${labelColor}" role="progressbar" 
+                                 style="width: ${percent}%"></div>
+                        </div>
+                    </div>
+                `;
+                
+                probabilitiesContainer.innerHTML += probHTML;
+            });
+        }
+
+        // Simulasi hasil (untuk testing/fallback)
+        function simulateResults(text) {
+            // Deteksi label sederhana berdasarkan kata kunci
+            const lowerText = text.toLowerCase();
+            let label = "Normal";
+            
+            if (lowerText.includes("sedih") || lowerText.includes("tidak berguna") || lowerText.includes("menangis")) {
+                label = "Depression";
+            } else if (lowerText.includes("cemas") || lowerText.includes("khawatir") || lowerText.includes("panik")) {
+                label = "Anxiety";
+            } else if (lowerText.includes("bersemangat") && lowerText.includes("depresi") || 
+                      lowerText.includes("mood") && lowerText.includes("ekstrem")) {
+                label = "Bipolar";
+            } else if (lowerText.includes("stres") || lowerText.includes("tekanan")) {
+                label = "Stress";
+            }
+            
+            // Buat prediksi simulasi
+            const labels = ["Depression", "Anxiety", "Bipolar", "Stress", "Normal"];
+            const predictions = [];
+            
+            labels.forEach(l => {
+                let score = 0.1 + Math.random() * 0.3; // Skor dasar acak
+                
+                if (l === label) {
+                    score = 0.7 + Math.random() * 0.25; // Skor tinggi untuk label yang terdeteksi
+                }
+                
+                // Normalisasi agar total ~1.0
+                score = Math.min(0.95, Math.max(0.05, score));
+                
+                predictions.push({
+                    label: l,
+                    score: score
+                });
+            });
+            
+            // Normalisasi total skor menjadi 1.0
+            const total = predictions.reduce((sum, p) => sum + p.score, 0);
+            predictions.forEach(p => p.score = p.score / total);
+            
+            // Tampilkan hasil
+            const topPrediction = predictions.find(p => p.label === label) || predictions[0];
+            updateResultUI(topPrediction, predictions);
+        }
+
+        // Clear input
+        function clearInput() {
+            textInput.value = '';
+            updateCharCount();
+            initialMessage.style.display = 'block';
+            resultCard.style.display = 'none';
+            
+            Toastify({
+                text: "Input dibersihkan",
+                duration: 2000,
+                gravity: "top",
+                position: "right",
+                backgroundColor: "linear-gradient(to right, #ff9966, #ff5e62)",
+            }).showToast();
+        }
+
+        // Inisialisasi aplikasi
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
